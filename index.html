@@ -601,7 +601,7 @@
 <section class="hero" id="home" style="padding:0">
   <div class="grid-bg"></div>
   <!-- Temporary notice: removed automatically by JS after data-until (visitor's local date) -->
-  <div class="site-notice" data-until="2026-11-17" role="status"><div class="wrap" data-i18n="notice.text">Zavřeno 16. a 17. 11. 2026</div></div>
+  <div class="site-notice" data-until="2027-01-01" role="status"><div class="wrap" data-i18n="notice.text">Zavřeno 28. 12. – 1. 1.</div></div>
   <div class="wrap">
     <div class="hero-inner">
       <div>
@@ -921,7 +921,7 @@
       'nav.about': 'About',
       'nav.contact': 'Contact',
       // hero
-      'notice.text': 'Closed 16 and 17 November 2026',
+      'notice.text': 'Closed 28 December – 1 January',
       'hero.eyebrow': "Hello, we're velointest.",
       'hero.h1': 'Traditional Prague<br>bike service &amp;<br><em>bikeshop</em><br>in Hodkovičky.',
       'hero.lead': "We've been servicing all types of bikes for <span data-since-year=\"1992\">34</span> years. Small shop, big know-how — from weekend riders to seasoned pros.",
@@ -1029,7 +1029,7 @@
     // Winter hours: Mon+Wed 11–17, Tue+Thu 11–18, Fri–Sun closed
     var HOURS = { 1: [11, 17], 2: [11, 18], 3: [11, 17], 4: [11, 18] };
     // One-off closures (YYYY-MM-DD, local date)
-    var CLOSED = { '2026-11-16': 1, '2026-11-17': 1 };
+    var CLOSED = { '2026-12-28': 1, '2026-12-29': 1, '2026-12-30': 1, '2026-12-31': 1, '2027-01-01': 1 };
     function hoursOn(date){
       var key = date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2);
       return CLOSED[key] ? null : HOURS[date.getDay()];
@@ -1052,12 +1052,17 @@
       if(today && minutes < today[0] * 60){
         nextLabel = lang === 'en' ? 'today at ' + today[0] + ':00' : 'dnes v ' + today[0] + ':00';
       } else {
-        for(var i = 1; i <= 7; i++){
-          var nd = (d + i) % 7, h = hoursOn(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+        for(var i = 1; i <= 21; i++){
+          var next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+          var nd = next.getDay(), h = hoursOn(next);
           if(!h) continue;
           var at = h[0] + ':00';
           if(i === 1) nextLabel = lang === 'en' ? 'tomorrow at ' + at : 'zítra v ' + at;
-          else nextLabel = lang === 'en' ? DAYS_EN[nd] + ' at ' + at : DAYS_CS[nd] + ' v ' + at;
+          else {
+            // A week or more away: add the date, a bare weekday would be ambiguous
+            var date = i < 7 ? '' : ' ' + (lang === 'en' ? next.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : next.getDate() + '. ' + (next.getMonth() + 1) + '.');
+            nextLabel = lang === 'en' ? DAYS_EN[nd] + date + ' at ' + at : DAYS_CS[nd] + date + ' v ' + at;
+          }
           break;
         }
       }
