@@ -103,6 +103,15 @@ export interface HoursPeriod {
   close: string;
 }
 
+/** A one-off exception to the weekly hours; `open`/`close` are absent when the day is closed. */
+export interface SpecialDay {
+  /** YYYY-MM-DD */
+  date: string;
+  closed: boolean;
+  open?: string;
+  close?: string;
+}
+
 interface ApiTime { hours?: number; minutes?: number }
 interface ApiPeriod { openDay: DayOfWeek; openTime?: ApiTime; closeDay: DayOfWeek; closeTime?: ApiTime }
 
@@ -119,6 +128,19 @@ const toApiPeriod = (p: HoursPeriod): ApiPeriod => ({
   closeDay: p.day,
   closeTime: parseTime(p.close),
 });
+
+interface ApiDate { year: number; month: number; day: number }
+interface ApiSpecialPeriod { startDate: ApiDate; endDate?: ApiDate; openTime?: ApiTime; closeTime?: ApiTime; closed?: boolean }
+
+const fmtDate = (d: ApiDate) => `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
+const toApiDate = (s: string): ApiDate => {
+  const [year, month, day] = s.split("-").map(Number);
+  return { year: year!, month: month!, day: day! };
+};
+const fromApiSpecial = (p: ApiSpecialPeriod): SpecialDay =>
+  p.closed
+    ? { date: fmtDate(p.startDate), closed: true }
+    : { date: fmtDate(p.startDate), closed: false, open: fmtTime(p.openTime), close: fmtTime(p.closeTime) };
 
 interface GoogleApiError {
   error?: { code?: number; message?: string; status?: string };
@@ -305,6 +327,39 @@ export class GbpPublisher {
       const { errorCode, message } = mapGoogleError(err);
       return { ok: false, error: message, errorCode };
     }
+  }
+
+  /** Read one-off exceptions (holidays, closures) to the weekly hours. */
+  async getSpecialDays(): Promise<{ ok: true; days: SpecialDay[] } | { ok: false; error: string; errorCode: ErrorCode }> {
+    try {
+      return { ok: true, days: (await this.specialPeriods()).map(fromApiSpecial).sort((a, b) => a.date.localeCompare(b.date)) };
+    } catch (err) {
+      const { errorCode, message } = mapGoogleError(err);
+      return { ok: false, error: message, errorCode };
+    }
+  }
+
+  /**
+   * Mark the given dates (YYYY-MM-DD) as closed. The API only replaces the whole
+   * list, so exceptions already set for other dates are read first and sent back.
+   */
+  async closeDays(dates: string[]): Promise<{ ok: true; days: SpecialDay[] } | { ok: false; error: string; errorCode: ErrorCode }> {
+    try {
+      const keep = (await this.specialPeriods()).filter((p) => !dates.includes(fmtDate(p.startDate)));
+      const closed = dates.map((d) => ({ startDate: toApiDate(d), closed: true }));
+      await this.infoApi(`locations/${this.cfg.locationId}?updateMask=specialHours`, "PATCH", {
+        specialHours: { specialHourPeriods: [...keep, ...closed] },
+      });
+    } catch (err) {
+      const { errorCode, message } = mapGoogleError(err);
+      return { ok: false, error: message, errorCode };
+    }
+    return this.getSpecialDays();
+  }
+
+  private async specialPeriods(): Promise<ApiSpecialPeriod[]> {
+    const json = await this.infoApi(`locations/${this.cfg.locationId}?readMask=specialHours`, "GET");
+    return (json.specialHours as { specialHourPeriods?: ApiSpecialPeriod[] } | undefined)?.specialHourPeriods || [];
   }
 
   private async infoApi(path: string, method: string, body?: unknown): Promise<Record<string, unknown>> {

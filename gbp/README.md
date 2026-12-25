@@ -90,9 +90,13 @@ To post the same thing to Facebook and Google at once, use `../social` (`bun run
 bun run hours                                                         # show what Google has now
 bun run hours --set "MON,WED 11:00-17:00; TUE,THU 11:00-18:00" --dry-run
 bun run hours --set "MON,WED 11:00-17:00; TUE,THU 11:00-18:00"        # apply
+bun run hours --close 2026-12-28..2027-01-01 --dry-run                # one-off closed days (holidays)
+bun run hours --close 2026-12-28..2027-01-01                          # apply
 ```
 
 `--set` replaces the whole week: any day you leave out shows as **closed** on Google. Czech day codes work too (`PO UT ST CT PA SO NE`). For a lunch break, list the same day twice: `"MON 09:00-12:00; MON 13:00-17:00"`. Uses the Business Information API (`PATCH locations/{id}?updateMask=regularHours`). Keep it in sync with the hours on `index.html` (contact block, JSON-LD and the `HOURS` table in the opening-status script).
+
+`--close` marks single dates (or a `FROM..TO` range, inclusive) as closed and keeps the weekly hours and exceptions on other dates. The site has its own list: the `CLOSED` table and the red `.site-notice` strip in `index.html`.
 
 ## Files
 
@@ -103,7 +107,7 @@ gbp/
 ├── .env.example
 ├── src/
 │   ├── publish.ts   ← CLI entrypoint (posts)
-│   ├── hours.ts     ← CLI: show / set regular opening hours
+│   ├── hours.ts     ← CLI: show / set opening hours, one-off closed days
 │   ├── admin.ts     ← CLI: list / get / edit / delete posts
 │   └── gbp.ts       ← My Business v4 localPosts publisher + OAuth token refresh
 └── scripts/
